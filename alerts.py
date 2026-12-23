@@ -68,6 +68,9 @@ FALHAS = []
 SALDO_MINIMO = 500.0
 # Marcas da Texpa: mínimo maior
 SALDO_MINIMO_CLIENTE = {"Oimu": 1000.0, "Kukiê": 1000.0, "Infanti": 1000.0, "Vic & Johnny": 1000.0}
+# Meta pré-pago com recarga automática: o "limite" é a soma dos depósitos e o que resta é o saldo,
+# que fica sempre baixo. Só avisa abaixo deste valor (sinal de que a recarga falhou).
+META_PREPAGO_MINIMO = {"Serinah": 100.0}
 # Quem recarrega aos poucos: avisa quando o saldo cobre menos que estes dias no ritmo atual
 DIAS_MINIMOS_CLIENTE = {}   # cliente: dias de gasto médio que o saldo precisa cobrir
 # Não avisa saldo baixo, só o "sem gasto ontem" (787 recarrega todo dia; Di`Vitória recarrega no cartão)
@@ -180,7 +183,14 @@ def verificar_meta_gasto():
             cliente = next(c for c, contas in META_ACCOUNTS.items() if account_id in contas)
             resta = cap - float(r.get("amount_spent") or 0) / 100
             print(f"  Meta limite {cliente}: limite {cap:.2f} | resta {resta:.2f}")
-            if resta < SALDO_MINIMO_CLIENTE.get(cliente, SALDO_MINIMO):
+            if cliente in META_PREPAGO_MINIMO:
+                if resta < META_PREPAGO_MINIMO[cliente]:
+                    alertas.append((
+                        cliente, "Meta Ads",
+                        f"saldo pré-pago acabando — restam {brl(max(resta, 0))} (a recarga automática pode ter falhado)",
+                        account_id,
+                    ))
+            elif resta < SALDO_MINIMO_CLIENTE.get(cliente, SALDO_MINIMO):
                 alertas.append((
                     cliente, "Meta Ads",
                     f"limite de gasto da conta acabando — restam {brl(max(resta, 0))} de {brl(cap)}",
